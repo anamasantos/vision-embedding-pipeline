@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  dinov2_service:
+    build: .
+    container_name: dino_tagger_service
+    volumes:
+      - .:/app
+      - ./meu_dataset_variado:/app/dataset  # Onde estão suas fotos de diversos ângulos
+      - ./cache_torch:/root/.cache/torch     # Para não baixar o modelo toda vez que reiniciar
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
