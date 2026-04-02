@@ -1,4 +1,15 @@
 Model_pkl/
 cache_torch/
 **teste**
+
+# Byte-compiled / optimized / DLL files
 Classes/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Caches do sistema e IDEs
+.pytest_cache/
+.vscode/
+.idea/
+.ipynb_checkpoints/
