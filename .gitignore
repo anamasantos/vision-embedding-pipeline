@@ -1,4 +1,4 @@
 Model_pkl/
 cache_torch/
 **teste**
-classes/__**
+Classes/__pycache__/
