@@ -1,7 +1,7 @@
 Model_pkl/
 cache_torch/
 **teste**
-
+minio**
 # Byte-compiled / optimized / DLL files
 Classes/__pycache__/
 *.pyc
