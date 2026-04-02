@@ -1,13 +1,32 @@
 version: '3.8'
 
 services:
+  minio:
+    image: minio/minio
+    container_name: minio_storage
+    ports:
+      - "9000:9000"   # Porta da API S3
+      - "9001:9001"   # Porta do Console Web
+    volumes:
+      - ./minio_data_local_folder:/data  # Diretório local para persistir os buckets e arquivos
+    environment:
+      MINIO_ROOT_USER: pipe_admim
+      MINIO_ROOT_PASSWORD: pipe_senha
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
   dinov2_service:
     build: .
     container_name: dino_tagger_service
+    depends_on:
+      - minio  # Garante que o MinIO inicie antes do seu script de IA
     volumes:
       - .:/app
-      - ./meu_dataset_variado:/app/dataset  # Onde estão suas fotos de diversos ângulos
-      - ./cache_torch:/root/.cache/torch     # Para não baixar o modelo toda vez que reiniciar
+      - ./cache_torch:/root/.cache/torch     
     deploy:
       resources:
         reservations:
@@ -18,3 +37,9 @@ services:
     environment:
       - CUDA_VISIBLE_DEVICES=0
       - PYTHONUNBUFFERED=1
+      # Variáveis injetadas para o Boto3 acessar o MinIO internamente
+      - AWS_ACCESS_KEY_ID=pipe_admim
+      - AWS_SECRET_ACCESS_KEY=pipe_senha
+      - S3_ENDPOINT_URL=http://minio:9000
+    tty: true
+    command: ["python", "start_pipe.py"]

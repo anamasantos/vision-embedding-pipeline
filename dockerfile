@@ -18,8 +18,9 @@ RUN pip install --no-cache-dir \
     tqdm \
     pillow \
     pandas \
-    matplotlib
+    matplotlib \
+    boto3
 
-COPY . .
+RUN pip install pyyaml tqdm
 
-CMD ["python", "search_by_similarity.py"]
+# CMD ["python", "search_by_similarity.py"]
