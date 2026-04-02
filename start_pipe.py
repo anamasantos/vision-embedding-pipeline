@@ -1,29 +1,37 @@
-from Classes.extractor import ExtractorEmbeeding
-from Classes.dino_extractor import DinoDNAExtractor
-from Classes.dino_tagger import DinoTagger
+
+from Classes.Minio_manager import MinioManager
+import yaml 
+import os
+
+
+def load_config(config_path="config.yml"):
+    with open(config_path, "r") as file:
+        return yaml.safe_load(file)
+    
+
 def main():
-    source_folder = 'Dataset_inicial_teste'
-    destination_folder = 'Dataset_teste'
-    names_files_path = 'Dataset_inicial_teste/obj.names'
+    config = load_config()
+    minio_app = MinioManager(
+        endpoint_url=os.getenv('S3_ENDPOINT_URL', 'http://localhost:9000'),
+        access_key=os.getenv('AWS_ACCESS_KEY_ID', 'pipe_admim'),
+        secret_key=os.getenv('AWS_SECRET_ACCESS_KEY', 'pipe_senha')
+    )
 
-    # extractor = ExtractorEmbeeding(source_folder, destination_folder, names_files_path)
-    # print("Preparando strutura de pastas....")
-    # extractor.get_embedings_labels(names_files_path)
-    # extractor.create_exemplos_folder()
-    # print("Gerando as imagens de exemplo ...")
-    # extractor.populate_exemplos_folder()
-    # print("Processo concluído com sucesso!\nO DinoV2 está pronto obter embeddings das imagens de exemplo geradas.")
+    # 3. Preparar a infraestrutura criando os buckets dinamicamente lidos do YAML
+    print("--- Inicializando Infraestrutura de Storage ---")
+    minio_app.preparar_storage(config['minio']['bucket_inicial_dataset_name'])
+    minio_app.preparar_storage(config['minio']['bucket_croped_dataset_name'])
+    minio_app.preparar_storage(config['minio']['bucket_embeddings_dataset_name'])
 
-    dna_maker = DinoDNAExtractor()
+    # 4. (Opcional) Fazer o upload do dataset inicial, se a pasta local existir
+    pasta_inicial = config['inicial_dataset_path']
+    bucket_origem = config['minio']['bucket_inicial_dataset_name']
 
-    dna_maker.generate_centroids(destination_folder, 'Model_pkl/banco_dna738.pkl')
-
-    dinotg=DinoTagger('Model_pkl/banco_dna738.pkl')
-    img_path = 'Captura de tela de 2026-03-25 21-49-04.png'  # Substitua pelo caminho da imagem que deseja testar
-    label, score = dinotg.tag_image(img_path)
-    print(f"Imagem: {img_path} -> Classe Predita: {label} com score de similaridade: {score:.4f}")
-
+    if os.path.exists(pasta_inicial):
+        print(f"\n--- Sincronizando dataset local ({pasta_inicial}) com S3 ---")
+        minio_app.upload_folder_parallel(bucket_origem, pasta_inicial)
+    else:
+        print(f"\nPasta local '{pasta_inicial}' não encontrada. Pulando upload.")
 
 if __name__ == "__main__":
     main()
-
