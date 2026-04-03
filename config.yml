@@ -4,3 +4,10 @@ minio:
   bucket_inicial_dataset_name: yolo-datasets
   bucket_croped_dataset_name: dinov2-croped-datasets
   bucket_embeddings_dataset_name: dinov2-tagged-datasets
+
+
+names_files_path: obj.names
+
+alowed_extensions : ['.jpg', '.jpeg', '.png' ,'.PNG', '.bmp', '.tiff', '.tif']
+
+crop_thead_max_workers: 10

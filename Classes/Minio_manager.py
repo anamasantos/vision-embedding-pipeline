@@ -31,7 +31,7 @@ class MinioManager:
         """Ideal para salvar crops do OpenCV (bytes) diretamente da memória para o MinIO."""
         try:
             self.s3_client.put_object(Bucket=bucket_name, Key=file_name, Body=data)
-            print(f"Objeto '{file_name}' salvo com sucesso no bucket '{bucket_name}'.")
+            # print(f"Objeto '{file_name}' salvo com sucesso no bucket '{bucket_name}'.")
         except Exception as e:
             print(f"Erro ao salvar objeto na memória: {e}")
 
@@ -88,7 +88,7 @@ class MinioManager:
         try:
             response = self.s3_client.get_object(Bucket=bucket_name, Key=file_name)
             data = response['Body'].read()
-            print(f"Arquivo '{file_name}' baixado com sucesso do bucket '{bucket_name}'.")
+            # print(f"Arquivo '{file_name}' baixado com sucesso do bucket '{bucket_name}'.")
             return data
         except Exception as e:
             print(f"Erro ao baixar arquivo: {e}")
@@ -140,3 +140,33 @@ class MinioManager:
             print(f"Download da pasta '{s3_prefix}' para '{local_dir}' concluído com sucesso!")
         except Exception as e:
             print(f"Erro ao baixar a pasta: {e}")
+
+    def list_files(self, bucket_name, prefix=""):
+            """Lista todos os arquivos dentro de um bucket/prefixo."""
+            arquivos = []
+            try:
+                paginator = self.s3_client.get_paginator('list_objects_v2')
+                for page in paginator.paginate(Bucket=bucket_name, Prefix=prefix):
+                    if 'Contents' in page:
+                        for obj in page['Contents']:
+                            if not obj['Key'].endswith('/'):  # Ignora "pastas virtuais"
+                                arquivos.append(obj['Key'])
+                return arquivos
+            except Exception as e:
+                print(f"Erro ao listar arquivos: {e}")
+                return []
+            
+    def sync_folder(self,classes,bucket_destino):
+        """Cria a estrutura de pastas (classes) no bucket de destino."""
+        print(f"Sincronizando estrutura de pastas no bucket: {bucket_destino}")
+        
+        for i, nome in classes.items():
+            folder_name = f'{nome}/'
+            try:
+                self.s3_client.put_object(
+                    Bucket=bucket_destino, 
+                    Key=folder_name
+                )
+                print(f"  [+] Pasta garantida: {folder_name}")
+            except Exception as e:
+                print(f"  [-] Erro ao criar pasta {folder_name}: {e}")
