@@ -1,10 +1,17 @@
 inicial_dataset_path: Dataset_inicial_teste
+model_folder_name: modelos_v4_01_05
 
 minio:
   bucket_inicial_dataset_name: yolo-datasets
   bucket_croped_dataset_name: dinov2-croped-datasets
   bucket_embeddings_dataset_name: dinov2-tagged-datasets
+  
 
+
+dvc:
+  bucket_cache: s3://dvc-cache-storage # Faltou adicionar essa linha baseada no seu código Python
+  tracked_inputs:
+    - "Dataset_inicial_teste/"
 
 names_files_path: obj.names
 

@@ -1,15 +1,28 @@
-Model_pkl/
+# Infraestrutura Local (Volumes)
+minio_data_local_folder/
+mongo_data/
+Dataset_crops_local/
 cache_torch/
-**teste**
-minio**
-# Byte-compiled / optimized / DLL files
-Classes/__pycache__/
-*.pyc
-*.pyo
-*.pyd
 
-# Caches do sistema e IDEs
-.pytest_cache/
+# DVC
+dvc_cache/
+.dvc/config.local
+
+# Modelos e Resultados
+modelos_v*/
+*.pkl
+Model_pkl/
+
+# Datasets (Tracked by DVC)
+/Dataset_inicial_teste
+/Dataset_teste
+
+# Python
+**/__pycache__/
+*.py[cod]
+
+# IDEs
 .vscode/
 .idea/
+.pytest_cache/
 .ipynb_checkpoints/

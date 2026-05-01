@@ -1,16 +1,25 @@
 import os
 import boto3
+from botocore.config import Config # <--- ADICIONE ESTA LINHA AQUI
 import concurrent.futures
 from tqdm import tqdm
 from botocore.exceptions import ClientError
 
 class MinioManager:
     def __init__(self, endpoint_url, access_key, secret_key):
+        boto_config = Config(
+            max_pool_connections=50,
+            retries={
+                'max_attempts': 10,  # Tenta até 10 vezes antes de dar erro
+                'mode': 'standard'
+            }
+        )
         self.s3_client = boto3.client(
             's3',
             endpoint_url=endpoint_url,
             aws_access_key_id=access_key,
-            aws_secret_access_key=secret_key
+            aws_secret_access_key=secret_key,
+            config=boto_config
         )
 
     def preparar_storage(self, bucket_name):
@@ -75,7 +84,7 @@ class MinioManager:
             ]
             
             # Aguarda a conclusão e aqui sim atualiza a barra a cada arquivo que termina!
-            for futuro in tqdm(concurrent.futures.as_completed(futuros), total=total_arquivos, desc="Upload em andamento",mininterval=0.025,maxinterval=0.5):
+            for futuro in tqdm(concurrent.futures.as_completed(futuros), total=total_arquivos, desc="Upload em andamento",mininterval=0.005,maxinterval=0.5):
                 try:
                     futuro.result() # Levanta exceções caso alguma thread tenha falhado
                 except Exception as exc:
@@ -140,6 +149,55 @@ class MinioManager:
             print(f"Download da pasta '{s3_prefix}' para '{local_dir}' concluído com sucesso!")
         except Exception as e:
             print(f"Erro ao baixar a pasta: {e}")
+
+    def sync_bucket_to_local(self, bucket_name, local_dir, max_workers=10):
+        """
+        Sincroniza os arquivos de um bucket S3 para uma pasta local, 
+        baixando apenas os arquivos que ainda não existem localmente.
+        Utiliza múltiplas threads para ser muito rápido.
+        """
+        try:
+            os.makedirs(local_dir, exist_ok=True)
+            print(f"\n--- Sincronizando bucket '{bucket_name}' para '{local_dir}' ---")
+            
+            # 1. Lista todos os objetos no bucket
+            arquivos_para_baixar = []
+            paginator = self.s3_client.get_paginator('list_objects_v2')
+            for page in paginator.paginate(Bucket=bucket_name):
+                if 'Contents' not in page: continue
+                for obj in page['Contents']:
+                    if obj['Key'].endswith('/'): continue
+                    
+                    caminho_local = os.path.join(local_dir, obj['Key'])
+                    # Se o arquivo não existe localmente, adiciona na fila de download
+                    if not os.path.exists(caminho_local):
+                        arquivos_para_baixar.append((obj['Key'], caminho_local))
+            
+            if not arquivos_para_baixar:
+                print("Todos os crops já estão sincronizados localmente!")
+                return
+                
+            print(f"Encontrados {len(arquivos_para_baixar)} novos crops para baixar do MinIO.")
+            
+            # 2. Função worker para download individual
+            def worker(item):
+                s3_key, destino_local = item
+                os.makedirs(os.path.dirname(destino_local), exist_ok=True)
+                self.s3_client.download_file(bucket_name, s3_key, destino_local)
+
+            # 3. Executa downloads em paralelo
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+                list(
+                    tqdm(
+                        executor.map(worker, arquivos_para_baixar), 
+                        total=len(arquivos_para_baixar), 
+                        desc="Baixando novos crops",
+                        mininterval=0.01
+                    )
+                )
+            print("Sincronização concluída com sucesso!\n")
+        except Exception as e:
+            print(f"Erro na sincronização do bucket para local: {e}")
 
     def list_files(self, bucket_name, prefix=""):
             """Lista todos os arquivos dentro de um bucket/prefixo."""

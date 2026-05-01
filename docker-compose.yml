@@ -19,14 +19,47 @@ services:
       timeout: 20s
       retries: 3
 
+  mongodb:
+    image: mongo:6
+    container_name: mongodb_storage
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./mongo_data:/data/db
+
+  fiftyone_ui:
+    build: .
+    container_name: fiftyone_app
+    depends_on:
+      - minio
+      - mongodb
+    ports:
+      - "5151:5151"
+    volumes:
+      - .:/app
+      - ./minio_data_local_folder:/data
+    environment:
+      - FIFTYONE_DATABASE_URI=mongodb://mongodb:27017/fiftyone
+    command: ["fiftyone", "app", "launch", "--address", "0.0.0.0", "--port", "5151"]
+
   dinov2_service:
     build: .
     container_name: dino_tagger_service
     depends_on:
-      - minio  # Garante que o MinIO inicie antes do seu script de IA
+      - minio
+      - mongodb
     volumes:
       - .:/app
-      - ./cache_torch:/root/.cache/torch     
+      - ./cache_torch:/root/.cache/torch
+      - ./dvc_cache:/app/.dvc/cache  # <--- CRUCIAL: Mantém os arquivos do DVC salvos localmente
+      - ./minio_data_local_folder:/data
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - AWS_ACCESS_KEY_ID=pipe_admim
+      - AWS_SECRET_ACCESS_KEY=pipe_senha
+      - S3_ENDPOINT_URL=http://minio:9000
+      - FIFTYONE_DATABASE_URI=mongodb://mongodb:27017/fiftyone
     deploy:
       resources:
         reservations:
@@ -34,12 +67,5 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-    environment:
-      - CUDA_VISIBLE_DEVICES=0
-      - PYTHONUNBUFFERED=1
-      # Variáveis injetadas para o Boto3 acessar o MinIO internamente
-      - AWS_ACCESS_KEY_ID=pipe_admim
-      - AWS_SECRET_ACCESS_KEY=pipe_senha
-      - S3_ENDPOINT_URL=http://minio:9000
     tty: true
     command: ["python", "start_pipe.py"]
